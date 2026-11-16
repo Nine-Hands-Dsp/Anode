@@ -47,8 +47,8 @@ const AnodeAudioProcessor::LearnDef& AnodeAudioProcessor::learnDef (int i)
         { pContour, "Contour",                       learnContinuous, 0 },
         { pVolume,  "Volume",                        learnContinuous, 0 },
         { pTube,    "Tube Model",                    learnSelector,   4 },
-        { pTopo,    "Single-Ended / Push-Pull",      learnToggle,     2 },
-        { pMode,    "Triode / Pentode",              learnToggle,     2 },
+        { pTopo,    "Single-Ended/Push-Pull",      learnToggle,     2 },
+        { pMode,    "Triode/Pentode",              learnToggle,     2 },
         { pPower,   "Power",                         learnToggle,     2 },
     };
     return defs[jlimit (0, numLearn - 1, i)];
@@ -253,18 +253,11 @@ void AnodeAudioProcessor::handleMidi (MidiBuffer& midi)
             else if (ctl == 5) { queueParam (pMode, v >= 64 ? 1.0f : 0.0f); currentPreset = -1; }
             else if (ctl == 6)
             {
-                // footswitch MIDI : latching (127 = on / 0 = off) ou momentary (bascule a chaque appui)
-                if (! midiFsMomentary.load (std::memory_order_relaxed)) queueParam (pPower, v >= 64 ? 1.0f : 0.0f);
-                else if (v >= 64 && lastPowerCC < 64)                     queueParam (pPower, value (pPower) > 0.5f ? 0.0f : 1.0f);
+                // footswitch MIDI : latching (127 = on / 0 = off)
+                queueParam (pPower, v >= 64 ? 1.0f : 0.0f);
                 lastPowerCC = v;
             }
             else continue;
-            ++midiCounter;
-        }
-        else if (m.isProgramChange())
-        {
-            const int pc = m.getProgramChangeNumber();
-            if (pc < getNumFactoryPresets()) { pendingPreset = pc; triggerAsyncUpdate(); }
             ++midiCounter;
         }
     }

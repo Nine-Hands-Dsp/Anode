@@ -879,7 +879,7 @@ PopupMenu AnodeAudioProcessorEditor::buildContextMenu (int learnIdx)
     addHeader (menu, menuLnf.f, icoPedal, accent, "Anode", "Tube power amp  v" + String (JucePlugin_VersionString));
     PopupMenu factory;
     for (int i = 0; i < AnodeAudioProcessor::getNumFactoryPresets(); ++i)
-        factory.addItem (100 + i, String (i + 1) + ". " + AnodeAudioProcessor::getFactoryPreset (i).name, true, proc.currentPreset.load() == i);
+        NineHandsMenu::addItem (factory, 100 + i, String (i + 1) + ". " + AnodeAudioProcessor::getFactoryPreset (i).name, NineHandsMenu::icoDot, true, proc.currentPreset.load() == i);
     menu.addSubMenu ("Factory presets", factory);
     PopupMenu load, save;
     for (int slot = 1; slot <= 9; ++slot)
@@ -892,24 +892,21 @@ PopupMenu AnodeAudioProcessorEditor::buildContextMenu (int learnIdx)
     menu.addSubMenu ("Save user preset", save);
     menu.addSeparator();
     PopupMenu out;
+    out.addSectionHeader ("Output level");
     const float o = proc.value (AnodeAudioProcessor::pOutput);
     const int steps[] = { -12, -9, -6, -3, 0, 3, 6, 9, 12 };
     for (int i = 0; i < 9; ++i)
         out.addItem (60 + i, (steps[i] > 0 ? "+" : "") + String (steps[i]) + " dB", true, std::abs (o - (float) steps[i]) < 0.05f);
-    menu.addSubMenu ("Output level", out);
+    menu.addSubMenu ("Settings", out);
     menu.addSeparator();
 
     PopupMenu midi;
     midi.addSectionHeader ("MIDI Learn");
     for (int i = 0; i < AnodeAudioProcessor::numLearn; ++i)
-        midi.addItem (1000 + i, "Learn: " + String (AnodeAudioProcessor::learnDef (i).name) + "  (" + ccText (i) + ")", true, lt == i);
+        NineHandsMenu::addItem (midi, 1000 + i, "Learn: " + String (AnodeAudioProcessor::learnDef (i).name) + " (" + ccText (i) + ")", (i == 6) ? NineHandsMenu::icoSwitch : NineHandsMenu::icoMidi, true, lt == i);
     midi.addSeparator();
     midi.addItem (1200, "Cancel MIDI learn", lt >= 0);
     midi.addItem (1201, "Clear all MIDI assignments");
-    midi.addSeparator();
-    NineHandsWindow::addMidiFootswitchMode (midi, ! proc.midiFsMomentary.load());
-    midi.addSeparator();
-    NineHandsWindow::addProgramChangeInfo (midi);
     menu.addSubMenu ("MIDI", midi);
     menu.addSeparator();
 
