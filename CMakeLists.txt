@@ -39,7 +39,7 @@ juce_add_plugin(Anode
   FORMATS VST3
   VST3_CATEGORIES Fx Distortion
   PRODUCT_NAME "Anode"
-  VERSION 2.1.0
+  VERSION ${PROJECT_VERSION}
   DESCRIPTION "Tube power stage used as a guitar / bass preamp (6L6, EL34, EL84, KT88)"
   IS_SYNTH FALSE
   NEEDS_MIDI_INPUT TRUE
