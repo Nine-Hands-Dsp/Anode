@@ -1,24 +1,21 @@
 # Changelog Anode
 
 ## 2.3.0 (18 déc. 2026)
-- Demande : « applique toutes tes recommandations » (comparatif GitHub / NAS du 18 déc.) : fusion des versions GitHub 2.2.0 et NAS 2.0.8.
+- Fusion des versions GitHub 2.2.0 et NAS 2.0.8.
 - Repris du NAS (2.0.6 à 2.0.8) : lampes nettes pendant le redimensionnement, barre de presets / ligne d'état à la taille de référence, traits des potards et du sélecteur TUBE raccourcis, menus du tronc commun, Glow.
 - Repris de GitHub (menu final) : footswitch Power en MIDI à verrouillage fixe (127 = on / 0 = off), plus d'option momentary ; un Program Change ne recharge plus de preset d'usine.
 - Version 2.3.0 : au-dessus des deux branches (GitHub 2.2.0 et NAS 2.0.8).
 
 ## 2.0.8 (7 déc. 2026)
-- Demande : « corrige ce bug » (vidéo : en agrandissant ou en réduisant la fenêtre, les lampes apparaissaient en double, décalées et à la mauvaise taille).
 - Cause : pendant le redimensionnement, les calques des lampes (lampes chaudes, halo, plaques rouges) étaient dessinés depuis leur cache de l'ancienne taille, à l'ancienne position. Ils sont maintenant dessinés depuis les images d'origine dans la zone de la taille actuelle tant que les caches ne sont pas refaits (quelques images après le dernier mouvement). Vérifié en dessinant la fenêtre juste après chaque changement de taille.
 
 ## 2.0.7 (7 déc. 2026)
-- Demande : « pourquoi lui tu n'as pas fait la modification ? le menu clic droit ne répond pas aux skills » (trait du sélecteur TUBE qui dépasse, menu clic droit hors tronc commun).
 - Trait du sélecteur TUBE raccourci : il reste sur le chapeau du bouton, comme celui des potards.
 - Menu clic droit au tronc commun NINE HANDS | DSP : en-tête « Anode | Tube power amp v2.0.7 », presets, Output level, MIDI (Learn de chaque commande, Cancel, Clear all, Power en MIDI latching / momentary, rappel Program Change), Plugin size (60 / 75 / 100 %, Default size), Glow intensity (25 / 50 / 75 / 100 %) ; plus de ligne de version. Menu d'une commande : en-tête + MIDI Learn / Clear MIDI / Cancel MIDI learn. Menu de la barre de presets avec en-tête.
 - Glow intensity : dose le halo des lampes (la lampe elle-même reste allumée), commun à toutes les fenêtres d'Anode.
 - Fichiers communs à jour (NineHandsMenu, NineHandsWindow, NineHandsGlow, NineHandsFolder, WigaWindowSize, WindowMinSize) : taille choisie gardée par fenêtre, taille par défaut pour les nouvelles fenêtres, fenêtre du DAW jamais sous 60 %.
 
 ## 2.0.6 (7 déc. 2026)
-- Demande : « corrige l'indicateur qui dépasse du potard. la ligne d'état disparaît et elle est trop petite, agrandis le texte. »
 - Trait blanc des potards Depth, Contour et Volume raccourci : il s'arrête sur le chapeau du potard (bout arrondi compris) au lieu de déborder sur la jupe et la façade.
 - Barre de presets / ligne d'état au-dessus des VU-mètres : toujours visible (nom du preset au repos), à la taille de référence NINE HANDS (400 x 38 unités, Poppins Medium 23, flèches sur 34 unités), toujours centrée sur les deux VU et à égale distance du haut du châssis et des cadrans.
 - Anti-scintillement : la ligne d'état remplace le nom du preset tout de suite (plus de fondu croisé des deux textes), se redessine à chaque valeur, laisse revenir le nom 2,5 s après le dernier réglage ; un changement de preset affiche tout de suite son nom ; un clic sur la ligne d'état fait revenir les presets. Images des VU dessinées toujours à 100 % d'opacité.
