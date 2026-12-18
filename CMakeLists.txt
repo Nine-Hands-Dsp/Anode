@@ -6,7 +6,7 @@ if(APPLE)
   set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "" FORCE)
 endif()
 
-project(Anode VERSION 2.2.0)
+project(Anode VERSION 2.3.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -28,7 +28,8 @@ endif()
 
 # visuels integres au plugin (aucun fichier externe a l'execution)
 juce_add_binary_data(AnodeAssets SOURCES
-  background.jpg tubes_hot.jpg tubes_bloom.png tubes_red.png power_on.png vu_on.png vu_mech_off.png vu_mech_on.png toggle_strip.png nine_hands_logo.svg anode_logo.svg Inter-Medium.otf Poppins-Medium.ttf)
+  background.jpg tubes_hot.jpg tubes_bloom.png tubes_red.png power_on.png vu_on.png vu_mech_off.png vu_mech_on.png toggle_strip.png nine_hands_logo.svg anode_logo.svg Inter-Medium.otf Poppins-Medium.ttf
+  assets/fonts/Poppins-Regular.ttf assets/fonts/Poppins-Bold.ttf)
 set_target_properties(AnodeAssets PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 
 juce_add_plugin(Anode
@@ -50,8 +51,7 @@ juce_add_plugin(Anode
 
 target_sources(Anode PRIVATE PluginProcessor.cpp PluginEditor.cpp)
 
-
-# verrou de taille de la fenetre du DAW (jamais sous 60 %, jamais au-dela de 150 %)
+# verrou de taille minimale sur la fenetre du DAW (jamais sous « 60 % »)
 if(APPLE)
   target_sources(Anode PRIVATE WindowMinSize.mm)
   target_link_libraries(Anode PRIVATE "-framework Cocoa")
@@ -61,6 +61,7 @@ endif()
 if(WIN32)
   target_link_libraries(Anode PRIVATE comctl32 user32)
 endif()
+
 if(MSVC)
   target_compile_options(Anode PRIVATE /utf-8)
 endif()

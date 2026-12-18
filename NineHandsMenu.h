@@ -59,8 +59,14 @@ namespace NineHandsMenu
         int ico;
         explicit IconTag (int i) : ico (i) {}
         std::unique_ptr<Drawable> createCopy() const override { return std::make_unique<IconTag> (ico); }
-        Rectangle<float> getDrawableBounds() const override { return { 0.0f, 0.0f, 16.0f, 16.0f }; }
         Path getOutlineAsPath() const override { return {}; }
+       #if JUCE_MAJOR_VERSION >= 9
+        bool hitTest (Point<float>) const override { return false; }
+        Rectangle<float> getDrawableBoundsUntransformed() const override { return { 0.0f, 0.0f, 16.0f, 16.0f }; }
+        void paint (Graphics&) const override {}
+       #else
+        Rectangle<float> getDrawableBounds() const override { return { 0.0f, 0.0f, 16.0f, 16.0f }; }
+       #endif
     };
     inline std::unique_ptr<Drawable> icon (int ico) { return std::make_unique<IconTag> (ico); }
     inline void addItem (PopupMenu& m, int id, const String& text, int ico, bool enabled = true, bool ticked = false)

@@ -1,0 +1,40 @@
+ANODE v2.0.8 (NINE HANDS | DSP) : compiler en local
+====================================================
+
+Ce qu'il faut installer
+-----------------------
+- CMake 3.22 ou plus récent (https://cmake.org/download, cocher « Add CMake to PATH »).
+- Git (CMake télécharge JUCE 8.0.15 au premier lancement : il faut Internet, pas de compte GitHub).
+- Windows : Visual Studio 2022 (Community suffit) avec la charge « Développement Desktop en C++ ».
+- macOS : Xcode (avec les outils en ligne de commande : xcode-select --install).
+
+Windows (dans « Developer PowerShell for VS 2022 » ou un terminal normal)
+--------------------------------------------------------------------------
+  cd chemin\vers\Anode
+  cmake -B build -G "Visual Studio 17 2022" -A x64
+  cmake --build build --config Release --parallel
+
+Le plugin compilé : build\Anode_artefacts\Release\VST3\Anode.vst3
+À copier dans : C:\Program Files\Common Files\VST3\
+Puis dans Reaper : Options > Préférences > Plug-ins > VST > Re-scan.
+
+macOS (Terminal)
+----------------
+  cd /chemin/vers/Anode
+  cmake -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15
+  cmake --build build --config Release --parallel
+  cd build/Anode_artefacts/Release/VST3
+  xattr -cr Anode.vst3
+  codesign --force --deep --sign - Anode.vst3
+
+Le plugin compilé : build/Anode_artefacts/Release/VST3/Anode.vst3
+À copier dans : ~/Library/Audio/Plug-Ins/VST3/
+
+Astuces
+-------
+- Le premier « cmake -B build » prend quelques minutes (téléchargement de JUCE).
+- Si JUCE est déjà sur l'ordinateur, on peut l'indiquer pour éviter le téléchargement :
+    cmake -B build ... -DJUCE_DIR=C:\chemin\vers\JUCE
+- Les images de la façade (fond, lampes, VU-mètres, inverseurs) et les polices sont intégrées au plugin à la compilation.
+- La notice PDF est dans docs\.
+- Pour recompiler après une modification : refaire seulement « cmake --build build --config Release ».

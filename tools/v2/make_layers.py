@@ -118,9 +118,13 @@ kk = s(md.KNOB_R) / pr
 L["knobC"] = [[T(*md.KNOBS[n])[0] * U, T(*md.KNOBS[n])[1] * U] for n in ("Depth", "Contour", "Volume")]
 L["knobR"] = s(md.KNOB_R) * U
 L["knobLine"] = [-seg[1] * kk * U, -seg[0] * kk * U, max(1.5, lw * kk) * U]   # du centre : debut, fin, epaisseur
+# le trait ne depasse jamais du chapeau (bord mesure a 36,5 u du centre) : fin = bord - demi-epaisseur (bout arrondi) - 0,8
+L["knobLine"][1] = min(L["knobLine"][1], 36.5 - L["knobLine"][2] / 2 - 0.8)
 ks = s(md.SEL_R) / pr
 L["selC"] = [T(*md.SEL)[0] * U, T(*md.SEL)[1] * U]; L["selR"] = s(md.SEL_R) * U
 L["selLine"] = [-seg[1] * ks * U, -seg[0] * ks * U, max(1.5, lw * kk) * U]
+# le trait du selecteur ne depasse jamais du chapeau (bord mesure a 63 u du centre)
+L["selLine"][1] = min(L["selLine"][1], 63.0 - L["selLine"][2] / 2 - 0.8)
 L["selAngle"] = md.SEL_ANG
 
 # ------------------------------------------------------------------ fond
@@ -166,8 +170,8 @@ vb = (110.00, 33.90, 413.00, 120.20); ka = s(52.0) * 0.7 / 91.0
 L["anode"] = [(T(1960, 0)[0] - vb[2] * ka / 2) * U, (pent_bottom - (139.5 - vb[1]) * ka) * U, vb[2] * ka * U, vb[3] * ka * U]
 # barre de presets (haut, au centre, sur le haut des transformateurs) et ligne d'etat
 # barre de presets / ligne d'etat : au-dessus des deux VU-metres, centree sur la paire, a egale distance
-# de l'arete haute du chassis (y 505) et du haut des lunettes des VU (y 587,5, mesure sur le fond) ; 285 x 30 (-25 %)
-_bw, _bh = 285.0, 30.0
+# de l'arete haute du chassis (y 505) et du haut des lunettes des VU (y 587,5, mesure sur le fond) ; 400 x 38 (reference)
+_bw, _bh = 400.0, 38.0                                     # taille de reference NINE HANDS (Poppins Medium 23)
 _cx = 0.5 * ((vu_rects[0][0] + vu_rects[0][2] / 2) + (vu_rects[1][0] + vu_rects[1][2] / 2))
 _top, _vu = 1010.0 * U, 1175.0 * U
 L["preset"] = [_cx - _bw / 2, _top + (_vu - _top - _bh) / 2, _bw, _bh]
