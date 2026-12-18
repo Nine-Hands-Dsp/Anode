@@ -1,7 +1,9 @@
 // Captures PNG de la fenetre reelle d'ANODE (meme code que le plugin) + tests audio hors ligne
 //   AnodeRender <dossier de sortie> [fichier.wav d'entree]
 #include "PluginProcessor.h"
+#define private public
 #include "PluginEditor.h"
+#undef private
 #include <chrono>
 #include <juce_audio_formats/juce_audio_formats.h>
 using namespace juce;
@@ -246,6 +248,73 @@ int main (int argc, char** argv)
                         std::printf ("\n");
                     }
             }
+        return 0;
+    }
+
+    // ---------------- redimensionnement : capture juste apres setSize, avant que les caches soient refaits
+    if (argc > 2 && String (argv[2]) == "resize")
+    {
+        std::unique_ptr<AudioProcessorEditor> ed (proc.createEditor());
+        auto* aed = static_cast<AnodeAudioProcessorEditor*> (ed.get());
+        pump (10);
+        int i = 0;
+        for (int h : { 600, 719, 840, 958, 650 })
+        {
+            aed->setScaledHeight (h);                                  // pas de pump : caches encore a l'ancienne taille
+            auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
+            File f (out + "/resize_" + String (i++) + ".png"); f.deleteFile(); FileOutputStream os (f); PNGImageFormat().writeImageToStream (img, os);
+        }
+        std::printf ("resize : %d captures\n", i);
+        return 0;
+    }
+
+    // ---------------- menus clic droit dessines hors ecran (meme LookAndFeel) : AnodeRender <dossier> menus
+    if (argc > 2 && String (argv[2]) == "menus")
+    {
+        std::unique_ptr<AudioProcessorEditor> ed (proc.createEditor());
+        auto* aed = static_cast<AnodeAudioProcessorEditor*> (ed.get());
+        pump (3);
+        auto& lnf = aed->menuLnf;
+        auto render = [&] (const PopupMenu& m, const String& name, int hiIndex)
+        {
+            const float sc = 2.0f; const int bw = 7;
+            int w = 220; std::vector<std::pair<const PopupMenu::Item*, int>> rows; int h = bw * 2;
+            for (PopupMenu::MenuItemIterator it (m); it.next();)
+            {
+                auto& item = it.getItem(); int iw = 0, ih = 0;
+                if (item.customComponent != nullptr) { item.customComponent->getIdealSize (iw, ih); }
+                else if (item.isSectionHeader) { iw = 120; ih = 30; }
+                else lnf.getIdealPopupMenuItemSize (item.text, item.isSeparator, -1, iw, ih);
+                w = jmax (w, iw + 2 * bw); rows.push_back ({ &item, ih }); h += ih;
+            }
+            Image img (Image::ARGB, (int) (w * sc), (int) (h * sc), true);
+            Graphics g (img); g.addTransform (AffineTransform::scale (sc));
+            lnf.drawPopupMenuBackground (g, w, h);
+            int y = bw, idx = 0;
+            for (auto& [item, ih] : rows)
+            {
+                const Rectangle<int> area (bw, y, w - 2 * bw, ih);
+                if (item->customComponent != nullptr)
+                {
+                    item->customComponent->setBounds (area);
+                    Graphics::ScopedSaveState ss (g); g.setOrigin (area.getPosition());
+                    item->customComponent->paintEntireComponent (g, false);
+                }
+                else if (item->isSectionHeader) lnf.drawPopupMenuSectionHeader (g, area, item->text);
+                else lnf.drawPopupMenuItem (g, area, item->isSeparator, item->isEnabled, idx == hiIndex, item->isTicked, item->subMenu != nullptr,
+                                            item->text, {}, item->image.get(), nullptr);
+                y += ih; ++idx;
+            }
+            File f (out + "/" + name + ".png"); f.deleteFile(); FileOutputStream os (f); PNGImageFormat().writeImageToStream (img, os);
+            std::printf ("%s (%d x %d)\n", f.getFullPathName().toRawUTF8(), img.getWidth(), img.getHeight());
+        };
+        auto main = aed->buildContextMenu (-1);
+        render (main, "menu_main", -1);
+        for (PopupMenu::MenuItemIterator it (main); it.next();)
+            if (auto* sub = it.getItem().subMenu.get())
+                render (*sub, "menu_sub_" + it.getItem().text.replaceCharacter (' ', '_'), -1);
+        render (aed->buildContextMenu (2), "menu_volume", 2);
+        render (aed->buildContextMenu (6), "menu_power", -1);
         return 0;
     }
 

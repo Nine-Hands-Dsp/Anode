@@ -73,12 +73,11 @@ public:
     static juce::StringArray tubeNames()  { return { "6L6", "EL34", "EL84", "KT88" }; }
 
     // ---- informations pour la fenetre ----
-    std::atomic<bool> midiFsMomentary { false };   // footswitch MIDI (Power) : false = latching (127 on / 0 off), true = bascule a chaque appui
-    int lastPowerCC = 0;
-    std::atomic<int> uiSizeIdx { -1 };   // taille de fenetre choisie au menu pour ce projet (-1 = taille par defaut)
     std::atomic<int>   currentPreset { 0 };      // >= 0 usine, 100 + n utilisateur, -1 = modifie
     std::atomic<int>   presetCounter { 0 };
     std::atomic<int>   midiCounter { 0 };
+    std::atomic<int>   uiSizeIdx { -1 };         // taille choisie pour cette fenetre (-1 = suit la taille par defaut)
+    std::atomic<bool>  midiFsToggle { false };   // Power en MIDI : false = latching (127 / 0), true = momentary (chaque appui bascule)
     std::atomic<float> plateGlow { 1.0f };       // courant des lampes / courant de repos (lueur)
     std::atomic<float> plateSwing { 0.0f };      // courant alternatif / courant de repos (lueur en classe A)
     std::atomic<float> plateHeat { 0.0f };       // echauffement des plaques 0..1 (rougeoiement apres une longue saturation)

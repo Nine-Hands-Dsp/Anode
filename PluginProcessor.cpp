@@ -47,8 +47,8 @@ const AnodeAudioProcessor::LearnDef& AnodeAudioProcessor::learnDef (int i)
         { pContour, "Contour",                       learnContinuous, 0 },
         { pVolume,  "Volume",                        learnContinuous, 0 },
         { pTube,    "Tube Model",                    learnSelector,   4 },
-        { pTopo,    "Single-Ended/Push-Pull",      learnToggle,     2 },
-        { pMode,    "Triode/Pentode",              learnToggle,     2 },
+        { pTopo,    "Single-Ended / Push-Pull",      learnToggle,     2 },
+        { pMode,    "Triode / Pentode",              learnToggle,     2 },
         { pPower,   "Power",                         learnToggle,     2 },
     };
     return defs[jlimit (0, numLearn - 1, i)];
@@ -253,9 +253,8 @@ void AnodeAudioProcessor::handleMidi (MidiBuffer& midi)
             else if (ctl == 5) { queueParam (pMode, v >= 64 ? 1.0f : 0.0f); currentPreset = -1; }
             else if (ctl == 6)
             {
-                // footswitch MIDI : latching (127 = on / 0 = off)
+                // footswitch MIDI : latching fixe (127 = on / 0 = off), comme le menu final
                 queueParam (pPower, v >= 64 ? 1.0f : 0.0f);
-                lastPowerCC = v;
             }
             else continue;
             ++midiCounter;
@@ -516,7 +515,7 @@ void AnodeAudioProcessor::getStateInformation (MemoryBlock& dest)
     auto state = apvts.copyState();
     state.setProperty ("currentPreset", currentPreset.load(), nullptr);
     state.setProperty ("uiSize", uiSizeIdx.load(), nullptr);
-    state.setProperty ("midiFsMode", midiFsMomentary.load() ? 1 : 0, nullptr);
+    state.setProperty ("midiFsToggle", midiFsToggle.load(), nullptr);
     for (int i = 0; i < numLearn; ++i)
         state.setProperty (String ("cc_") + paramId (learnDef (i).param), ccMap[i].load(), nullptr);
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, dest);
@@ -530,7 +529,7 @@ void AnodeAudioProcessor::setStateInformation (const void* data, int size)
             auto state = ValueTree::fromXml (*xml);
             currentPreset = (int) state.getProperty ("currentPreset", 0);
             uiSizeIdx = jlimit (-1, 2, (int) state.getProperty ("uiSize", -1));
-            midiFsMomentary = (int) state.getProperty ("midiFsMode", 0) != 0;
+            midiFsToggle = (bool) state.getProperty ("midiFsToggle", false);
             for (int i = 0; i < numLearn; ++i)
                 ccMap[i].store (jlimit (-1, 127, (int) state.getProperty (String ("cc_") + paramId (learnDef (i).param), -1)));
             apvts.replaceState (state);
