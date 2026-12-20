@@ -1,5 +1,8 @@
 # Changelog Anode
 
+## 2.3.1 (20 déc. 2026)
+- Nom de fabricant « Nine Hands DSP » au lieu de « NINE HANDS | DSP » : REAPER range désormais le plugin dans le dossier « Nine Hands DSP » (il coupait l'ancien nom au « | » et affichait « NINE HANDS »). Les projets existants retrouvent le plugin normalement.
+
 ## 2.3.0 (18 déc. 2026)
 - Fusion des versions GitHub 2.2.0 et NAS 2.0.8.
 - Repris du NAS (2.0.6 à 2.0.8) : lampes nettes pendant le redimensionnement, barre de presets / ligne d'état à la taille de référence, traits des potards et du sélecteur TUBE raccourcis, menus du tronc commun, Glow.
