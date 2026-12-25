@@ -481,7 +481,7 @@ void AnodeAudioProcessor::getStateInformation (MemoryBlock& dest)
     state.setProperty ("midiFsToggle", midiFsToggle.load(), nullptr);
     for (int i = 0; i < numLearn; ++i)
         state.setProperty (String ("cc_") + paramId (learnDef (i).param), ccMap[i].load(), nullptr);
-    if (auto xml = state.createXml()) copyXmlToBinary (*xml, dest);
+    if (auto xml = state.createXml()) { ownSize.save (*xml); copyXmlToBinary (*xml, dest); }
 }
 
 void AnodeAudioProcessor::setStateInformation (const void* data, int size)
@@ -489,6 +489,7 @@ void AnodeAudioProcessor::setStateInformation (const void* data, int size)
     if (auto xml = getXmlFromBinary (data, size))
         if (xml->hasTagName (apvts.state.getType()))
         {
+            ownSize.load (*xml);
             auto state = ValueTree::fromXml (*xml);
             currentPreset = presets.restore (state, (int) state.getProperty ("currentPreset", 0));
             midiFsToggle = (bool) state.getProperty ("midiFsToggle", false);

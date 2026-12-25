@@ -302,7 +302,8 @@ AnodeAudioProcessorEditor::AnodeAudioProcessorEditor (AnodeAudioProcessor& p)
     hostLock.setLimits (widthFor (defaultH), defaultH, widthFor (1350), 1350);
     setSize (widthFor (defaultH), defaultH);
     // taille de cette fenetre si elle a ete choisie au menu, sinon la taille par defaut du plugin
-    setScaledHeight (sizeHeight (NineHandsWindow::openIndex (JucePlugin_Name, proc.uiSizeIdx.load(), numSizes)));
+    // taille de la fenetre : celle choisie pour elle (enregistree avec le projet), sinon la taille par defaut
+    sizeKeeper.open (*this, WigaWindowSize::file (JucePlugin_Name), proc.ownSize, { { 60, sizeHeight (0) }, { 75, sizeHeight (1) }, { 100, sizeHeight (2) } }, 1350, [this] (int h) { setScaledHeight (h); });
     rebuildCaches();
     startTimerHz (30);
 }
@@ -534,7 +535,7 @@ void AnodeAudioProcessorEditor::timerCallback()
 {
     using P = AnodeAudioProcessor;
     const double now = Time::getMillisecondCounterHiRes();
-    sizeKeeper.tick (*this, getHeight(), [this] { return sizeHeight (NineHandsWindow::openIndex (JucePlugin_Name, proc.uiSizeIdx.load(), numSizes)); }, [this] (int h) { setScaledHeight (h); });
+    sizeKeeper.tick();
     if (getPeer() != lastPeer || now - lastRendererCheckMs > 1000.0)
     {
         lastRendererCheckMs = now; useSoftwareRenderer(); hostLock.track (*this);
@@ -898,9 +899,7 @@ PopupMenu AnodeAudioProcessorEditor::buildContextMenu (int learnIdx)
     menu.addSubMenu ("MIDI", midi);
     menu.addSeparator();
 
-    const char* labels[numSizes] = { "60 %", "75 %", "100 %" };
-    const int heights[numSizes] = { sizeHeight (0), sizeHeight (1), sizeHeight (2) };
-    menu.addSubMenu ("Plugin Size", NineHandsWindow::sizeMenu (JucePlugin_Name, numSizes, labels, heights, getHeight()));
+    menu.addSubMenu ("Plugin Size", sizeKeeper.menu());
     menu.addSubMenu ("Glow Intensity", NineHandsWindow::glowMenu (roundToInt (glow * 100.0f)));
     return menu;
 }
@@ -915,9 +914,7 @@ void AnodeAudioProcessorEditor::showContextMenu (int learnIdx)
             if (safe == nullptr || r <= 0 || r == 9001 || safe->userPresets.handle (r)) return;
             auto& ed = *safe;
             auto& pr = ed.proc;
-            int inst = pr.uiSizeIdx.load();
-            const int sz = NineHandsWindow::handleSize (r, JucePlugin_Name, numSizes, inst);
-            if (sz >= 0) { pr.uiSizeIdx = inst; ed.setScaledHeight (sizeHeight (sz)); return; }
+            if (ed.sizeKeeper.handle (r)) return;
             if (const int pc = NineHandsWindow::handleGlow (r, JucePlugin_Name))
             {
                 ed.glow = (float) pc / 100.0f;
