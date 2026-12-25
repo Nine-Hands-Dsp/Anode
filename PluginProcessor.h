@@ -78,7 +78,7 @@ public:
     NineHandsPresets::Library presets { JucePlugin_Name, [this] (juce::XmlElement& x) { writePreset (x); }, [this] (const juce::XmlElement& x) { readPreset (x); },
                                         [this] { currentPreset = NineHandsPresets::userIndex; ++presetCounter; }, [] (NineHandsPresets::Library& l) { l.importSlots (l.appData().getChildFile ("Anode").getChildFile ("UserPresets.xml")); } };
     std::atomic<int>   midiCounter { 0 };
-    NineHandsSize::OwnSize ownSize;          // taille choisie pour cette fenêtre, enregistrée avec le projet
+    NineHandsSize::OwnSize ownSize;          // taille choisie pour cette fenêtre, le temps de la session
     std::atomic<bool>  midiFsToggle { false };   // Power en MIDI : false = latching (127 / 0), true = momentary (chaque appui bascule)
     std::atomic<float> plateGlow { 1.0f };       // courant des lampes / courant de repos (lueur)
     std::atomic<float> plateSwing { 0.0f };      // courant alternatif / courant de repos (lueur en classe A)
