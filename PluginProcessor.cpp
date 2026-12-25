@@ -18,13 +18,13 @@ static const AnodePreset factoryPresets[] =
     { "EL84 Class A Grit",          2,  1,  1,   5.0f, 6.0f,  8.0f,   2.1f },
     { "KT88 Bass Authority",        3,  1,  1,   6.5f, 4.0f,  6.2f,   1.0f },
     { "KT88 Hi-Fi Triode",          3,  1,  0,   5.0f, 5.0f,  3.5f,   1.9f },
-    { "SE 6L6 Champ Breakup",       0,  0,  1,   5.0f, 5.5f,  7.0f,  -8.6f },
+    { "SE 6L6 Small Combo Breakup", 0,  0,  1,   5.0f, 5.5f,  7.0f,  -8.6f },
     { "SE EL84 Cranked",            2,  0,  1,   5.0f, 5.0f,  9.0f,  -1.9f },
     { "SE EL34 Triode Warmth",      1,  0,  0,   5.0f, 4.0f,  5.0f,   0.7f },
     { "Triode Studio Glue",         0,  1,  0,   5.0f, 5.0f,  5.5f,   2.3f },
     { "Modern Tight (after drive)", 1,  1,  1,   8.0f, 7.5f,  6.5f,   -4.0f },
     { "Doom Bass SE",               3,  0,  1,   7.0f, 3.0f,  8.5f,  -5.1f },
-    { " 7",                   1,  1,  1,   4.0f, 3.5f,  5.0f,   0.5f },   // devant une capture NAM VH4 + IR : grave serre, medium plein, aigu doux
+    { "7-String Tight",             1,  1,  1,   4.0f, 3.5f,  5.0f,   0.5f },   // devant une capture d'ampli + IR : grave serre, medium plein, aigu doux
 };
 
 int AnodeAudioProcessor::getNumFactoryPresets() { return (int) std::size (factoryPresets); }
@@ -455,66 +455,29 @@ void AnodeAudioProcessor::applyFactoryPreset (int index)
     setParamValue ("volume", p.volume);
     setParamValue ("output", p.output);
     currentPreset = jlimit (0, getNumFactoryPresets() - 1, index);
+    presets.noteFactory (currentPreset.load());
     ++presetCounter;
 }
 
-File AnodeAudioProcessor::getUserPresetFile()
+
+void AnodeAudioProcessor::writePreset (juce::XmlElement& x) const
 {
-    return File::getSpecialLocation (File::userApplicationDataDirectory)
-             .getChildFile ("NINE HANDS DSP").getChildFile ("Anode").getChildFile ("UserPresets.xml");
+    for (int i = 0; i < numPresetParams; ++i) x.setAttribute (paramId (i), (double) value (i));
 }
 
-bool AnodeAudioProcessor::saveUserPreset (int slot)
+void AnodeAudioProcessor::readPreset (const juce::XmlElement& x)
 {
-    if (slot < 1 || slot > 9) return false;
-    auto file = getUserPresetFile();
-    file.getParentDirectory().createDirectory();
-    std::unique_ptr<XmlElement> root;
-    if (file.existsAsFile()) root = XmlDocument::parse (file);
-    if (root == nullptr || ! root->hasTagName ("UserPresets")) root = std::make_unique<XmlElement> ("UserPresets");
-    for (auto* e = root->getFirstChildElement(); e != nullptr; e = e->getNextElement())
-        if (e->getIntAttribute ("slot") == slot) { root->removeChildElement (e, true); break; }
-    auto* e = root->createNewChildElement ("Preset");
-    e->setAttribute ("slot", slot);
-    for (int i = 0; i < numPresetParams; ++i) e->setAttribute (paramId (i), (double) value (i));
-    const bool ok = root->writeTo (file);
-    if (ok) { currentPreset = 100 + slot; ++presetCounter; }
-    return ok;
+    for (int i = 0; i < numPresetParams; ++i)
+        if (x.hasAttribute (paramId (i))) setParamValue (paramId (i), (float) x.getDoubleAttribute (paramId (i)));
 }
 
-bool AnodeAudioProcessor::loadUserPreset (int slot)
-{
-    const auto file = getUserPresetFile();
-    if (! file.existsAsFile()) return false;
-    auto root = XmlDocument::parse (file);
-    if (root == nullptr) return false;
-    for (auto* e = root->getFirstChildElement(); e != nullptr; e = e->getNextElement())
-        if (e->getIntAttribute ("slot") == slot)
-        {
-            for (int i = 0; i < numPresetParams; ++i)
-                if (e->hasAttribute (paramId (i))) setParamValue (paramId (i), (float) e->getDoubleAttribute (paramId (i)));
-            currentPreset = 100 + slot; ++presetCounter;
-            return true;
-        }
-    return false;
-}
-
-bool AnodeAudioProcessor::hasUserPreset (int slot) const
-{
-    const auto file = getUserPresetFile();
-    if (! file.existsAsFile()) return false;
-    if (auto root = XmlDocument::parse (file))
-        for (auto* e = root->getFirstChildElement(); e != nullptr; e = e->getNextElement())
-            if (e->getIntAttribute ("slot") == slot) return true;
-    return false;
-}
 
 //==============================================================================
 void AnodeAudioProcessor::getStateInformation (MemoryBlock& dest)
 {
     auto state = apvts.copyState();
     state.setProperty ("currentPreset", currentPreset.load(), nullptr);
-    state.setProperty ("uiSize", uiSizeIdx.load(), nullptr);
+    presets.store (state);
     state.setProperty ("midiFsToggle", midiFsToggle.load(), nullptr);
     for (int i = 0; i < numLearn; ++i)
         state.setProperty (String ("cc_") + paramId (learnDef (i).param), ccMap[i].load(), nullptr);
@@ -527,8 +490,7 @@ void AnodeAudioProcessor::setStateInformation (const void* data, int size)
         if (xml->hasTagName (apvts.state.getType()))
         {
             auto state = ValueTree::fromXml (*xml);
-            currentPreset = (int) state.getProperty ("currentPreset", 0);
-            uiSizeIdx = jlimit (-1, 2, (int) state.getProperty ("uiSize", -1));
+            currentPreset = presets.restore (state, (int) state.getProperty ("currentPreset", 0));
             midiFsToggle = (bool) state.getProperty ("midiFsToggle", false);
             for (int i = 0; i < numLearn; ++i)
                 ccMap[i].store (jlimit (-1, 127, (int) state.getProperty (String ("cc_") + paramId (learnDef (i).param), -1)));

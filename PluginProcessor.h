@@ -4,6 +4,7 @@
 #include <atomic>
 #include <memory>
 #include "AnodeDSP.h"
+#include "NineHandsPresets.h"
 
 //==============================================================================
 // ANODE (NINE HANDS | DSP) - etage de puissance a lampes utilise en preampli
@@ -51,10 +52,8 @@ public:
     void changeProgramName (int, const juce::String&) override {}
     void applyFactoryPreset (int index);
 
-    bool saveUserPreset (int slot);
-    bool loadUserPreset (int slot);
-    bool hasUserPreset (int slot) const;
-    static juce::File getUserPresetFile();
+    void writePreset (juce::XmlElement&) const;        // presets du dossier choisi (NineHandsPresets.h)
+    void readPreset (const juce::XmlElement&);
 
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
@@ -73,8 +72,10 @@ public:
     static juce::StringArray tubeNames()  { return { "6L6", "EL34", "EL84", "KT88" }; }
 
     // ---- informations pour la fenetre ----
-    std::atomic<int>   currentPreset { 0 };      // >= 0 usine, 100 + n utilisateur, -1 = modifie
+    std::atomic<int>   currentPreset { 0 };      // 0.. usine, puis userIndex / editedIndex de NineHandsPresets.h
     std::atomic<int>   presetCounter { 0 };
+    NineHandsPresets::Library presets { JucePlugin_Name, [this] (juce::XmlElement& x) { writePreset (x); }, [this] (const juce::XmlElement& x) { readPreset (x); },
+                                        [this] { currentPreset = NineHandsPresets::userIndex; ++presetCounter; }, [] (NineHandsPresets::Library& l) { l.importSlots (l.appData().getChildFile ("Anode").getChildFile ("UserPresets.xml")); } };
     std::atomic<int>   midiCounter { 0 };
     std::atomic<int>   uiSizeIdx { -1 };         // taille choisie pour cette fenetre (-1 = suit la taille par defaut)
     std::atomic<bool>  midiFsToggle { false };   // Power en MIDI : false = latching (127 / 0), true = momentary (chaque appui bascule)

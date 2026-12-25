@@ -289,6 +289,7 @@ AnodeAudioProcessorEditor::AnodeAudioProcessorEditor (AnodeAudioProcessor& p)
 
     for (int i = 0; i < AnodeAudioProcessor::numParams; ++i) lastValues[i] = proc.value (i);
     lastPresetCounter = proc.presetCounter.load();
+    lastPreset = buildPresetLine();
     lastMidiCount = proc.midiCounter.load();
     // a l'ouverture de la fenetre, l'ampli est deja chaud s'il est allume
     lamp = heater = proc.value (AnodeAudioProcessor::pPower) > 0.5f ? 1.0f : 0.0f;
@@ -334,6 +335,14 @@ float AnodeAudioProcessorEditor::physicalScale() const
 }
 
 void AnodeAudioProcessorEditor::showStatus() { statusUntil = Time::getMillisecondCounterHiRes() + 2500.0; }
+
+// message bref a la place du nom du preset
+void AnodeAudioProcessorEditor::say (const String& text)
+{
+    learnLine = text;
+    learnLineUntil = statusUntil = Time::getMillisecondCounterHiRes() + 1800.0;
+    lastPresetCounter = proc.presetCounter.load();
+}
 
 //==============================================================================
 // elements fixes vectoriels : textes, points de valeur, graduations, symbole Power, logos
@@ -504,10 +513,7 @@ String AnodeAudioProcessorEditor::buildStatusLine() const
 
 String AnodeAudioProcessorEditor::buildPresetLine() const
 {
-    const int cp = proc.currentPreset.load();
-    if (cp >= 0 && cp < AnodeAudioProcessor::getNumFactoryPresets()) return AnodeAudioProcessor::getFactoryPreset (cp).name;
-    if (cp > 100) return "User " + String (cp - 100);
-    return "Edited";
+    return proc.presets.line (proc.currentPreset.load(), AnodeAudioProcessor::getNumFactoryPresets(), [] (int i) { return String (AnodeAudioProcessor::getFactoryPreset (i).name); });
 }
 
 float AnodeAudioProcessorEditor::needleAngle (float pos) const
@@ -528,6 +534,7 @@ void AnodeAudioProcessorEditor::timerCallback()
 {
     using P = AnodeAudioProcessor;
     const double now = Time::getMillisecondCounterHiRes();
+    sizeKeeper.tick (*this, getHeight(), [this] { return sizeHeight (NineHandsWindow::openIndex (JucePlugin_Name, proc.uiSizeIdx.load(), numSizes)); }, [this] (int h) { setScaledHeight (h); });
     if (getPeer() != lastPeer || now - lastRendererCheckMs > 1000.0)
     {
         lastRendererCheckMs = now; useSoftwareRenderer(); hostLock.track (*this);
@@ -568,7 +575,11 @@ void AnodeAudioProcessorEditor::timerCallback()
     }
     const int pc = proc.presetCounter.load();
     if (pc != lastPresetCounter) { lastPresetCounter = pc; numChanged = 0; statusUntil = 0.0; learnLineUntil = 0.0; }   // nouveau preset : son nom tout de suite
-    if (numChanged == 1) { lastChanged = changed; showStatus(); learnLineUntil = 0.0; }
+    if (numChanged == 1)
+    {
+        lastChanged = changed; showStatus(); learnLineUntil = 0.0;
+        if (changed != P::pPower) proc.currentPreset = NineHandsPresets::editedIndex;       // reglage du preset : son nom reste affiche, suivi de « * »
+    }
     for (int i = 0; i < 3; ++i)
         if (knobs[i].isMouseButtonDown()) { lastChanged = P::learnDef (i).param; showStatus(); learnLineUntil = 0.0; }
 
@@ -592,10 +603,10 @@ void AnodeAudioProcessorEditor::timerCallback()
 
     // barre de presets toujours visible ; pendant un reglage, la ligne d'etat REMPLACE le nom du preset
     // (jamais les deux textes en meme temps, pas de fondu : aucun scintillement), puis le nom revient 2,5 s apres
-    const bool statusOn = now < statusUntil;
-    statusAlpha = statusOn ? 1.0f : 0.0f;
     barAlpha = 1.0f;
     const auto line = (learnLineUntil > 0.0 && now < learnLineUntil + 800.0) ? learnLine : buildStatusLine();
+    const bool statusOn = now < statusUntil && line.isNotEmpty();
+    statusAlpha = statusOn ? 1.0f : 0.0f;
     const bool textChanged = line != lastLine;
     lastLine = line;
     const auto pl = buildPresetLine();
@@ -767,8 +778,8 @@ void AnodeAudioProcessorEditor::paint (Graphics& g)
     g.setFont (Font (FontOptions (menuFace).withHeight (23.0f * u)));
     if (statusAlpha > 0.0f)
     {
-        g.setColour (Colour (0xffffd6a0));                                   // ligne d'etat : marge d'une demi-hauteur
-        g.drawFittedText (lastLine, pr.reduced (pr.getHeight() * 0.5f, 0.0f).toNearestInt(), Justification::centred, 1, 0.6f);
+        g.setColour (Colour (0xffffd6a0));                                   // ligne d'etat, entre les fleches
+        g.drawFittedText (lastLine, pr.reduced (aw, 0.0f).toNearestInt(), Justification::centred, 1, 0.6f);
     }
     else
     {
@@ -804,11 +815,7 @@ void AnodeAudioProcessorEditor::mouseDown (const MouseEvent& e)
 {
     if (e.mods.isPopupMenu()) { showContextMenu(); return; }
     const int zone = presetZoneAt (e.position / unit());
-    if (zone != 0 && Time::getMillisecondCounterHiRes() < statusUntil)
-    {
-        statusUntil = 0.0; learnLineUntil = 0.0;                             // un clic sur la ligne d'etat fait revenir les presets
-        return;
-    }
+    if (zone != 0) statusUntil = learnLineUntil = 0.0;                       // la ligne d'etat ne bloque pas les clics
     switch (zone)
     {
         case 1: stepPreset (-1); break;
@@ -820,10 +827,7 @@ void AnodeAudioProcessorEditor::mouseDown (const MouseEvent& e)
 
 void AnodeAudioProcessorEditor::stepPreset (int delta)
 {
-    const int n = AnodeAudioProcessor::getNumFactoryPresets();
-    int cp = proc.currentPreset.load();
-    if (cp < 0 || cp >= n) cp = delta > 0 ? -1 : 0;
-    proc.applyFactoryPreset ((cp + delta + n) % n);
+    userPresets.step (delta, proc.currentPreset.load(), AnodeAudioProcessor::getNumFactoryPresets(), [this] (int i) { proc.applyFactoryPreset (i); });
 }
 
 void AnodeAudioProcessorEditor::showPresetMenu()
@@ -835,23 +839,13 @@ void AnodeAudioProcessorEditor::showPresetMenu()
     for (int i = 0; i < P::getNumFactoryPresets(); ++i)
         NineHandsMenu::addItem (m, 100 + i, String (i + 1) + ". " + P::getFactoryPreset (i).name, NineHandsMenu::icoDot, true, proc.currentPreset.load() == i);
     m.addSeparator();
-    PopupMenu load, save;
-    for (int slot = 1; slot <= 9; ++slot)
-    {
-        const bool exists = proc.hasUserPreset (slot);
-        load.addItem (200 + slot, "User " + String (slot) + (exists ? "" : "  (empty)"), exists, proc.currentPreset.load() == 100 + slot);
-        save.addItem (300 + slot, "User " + String (slot) + (exists ? "  (overwrite)" : ""));
-    }
-    m.addSubMenu ("Load user preset", load);
-    m.addSubMenu ("Save user preset", save);
-    m.showMenuAsync (PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (scaled ({ layout::preset[0], layout::preset[1], layout::preset[2], layout::preset[3] }))),
+    userPresets.add (m, proc.currentPreset.load());
+    m.showMenuAsync (NineHandsWindow::centredOn (m, menuLnf, localAreaToGlobal (scaled ({ layout::preset[0], layout::preset[1], layout::preset[2], layout::preset[3] }))),
         [safe = Component::SafePointer<AnodeAudioProcessorEditor> (this)] (int r)
         {
-            if (safe == nullptr || r <= 0 || r == 9001) return;
+            if (safe == nullptr || r <= 0 || r == 9001 || safe->userPresets.handle (r)) return;
             auto& pr = safe->proc;
             if      (r >= 100 && r < 200) pr.applyFactoryPreset (r - 100);
-            else if (r > 200 && r < 300)  pr.loadUserPreset (r - 200);
-            else if (r > 300 && r < 400)  pr.saveUserPreset (r - 300);
         });
 }
 
@@ -860,7 +854,7 @@ PopupMenu AnodeAudioProcessorEditor::buildContextMenu (int learnIdx)
 {
     using P = AnodeAudioProcessor;
     using namespace NineHandsMenu;
-    auto ccText = [this] (int i) { const int cc = proc.ccMap[i].load(); return cc >= 0 ? "CC " + String (cc) : String ("not assigned"); };
+    auto ccText = [this] (int i) { const int cc = proc.ccMap[i].load(); return cc >= 0 ? "CC " + String (cc) : String ("Not Assigned"); };
     const int lt = proc.learnTarget.load();
     PopupMenu menu;
     menu.setLookAndFeel (&menuLnf);
@@ -873,23 +867,16 @@ PopupMenu AnodeAudioProcessorEditor::buildContextMenu (int learnIdx)
         addHeader (menu, menuLnf.f, param == P::pPower ? icoPedal : type == P::learnToggle ? icoSwitch : icoKnob, accent, name, "MIDI: " + ccText (learnIdx));
         menu.addItem (1000 + learnIdx, "MIDI Learn: " + name, true, lt == learnIdx);
         menu.addItem (1100 + learnIdx, "Clear MIDI: " + name, proc.ccMap[learnIdx].load() >= 0);
-        menu.addItem (1200, "Cancel MIDI learn", lt >= 0);
+        menu.addItem (1200, "Cancel MIDI Learn", lt >= 0);
         return menu;
     }
 
-    addHeader (menu, menuLnf.f, icoPedal, accent, "Anode", "Tube power amp  v" + String (JucePlugin_VersionString));
-    PopupMenu factory, load, save;
+    addHeader (menu, menuLnf.f, icoPedal, accent, "Anode", "Tube Power Amp  v" + String (JucePlugin_VersionString));
+    PopupMenu factory;
     for (int i = 0; i < P::getNumFactoryPresets(); ++i)
         addItem (factory, 100 + i, String (i + 1) + ". " + P::getFactoryPreset (i).name, icoDot, true, proc.currentPreset.load() == i);
-    for (int slot = 1; slot <= 9; ++slot)
-    {
-        const bool exists = proc.hasUserPreset (slot);
-        load.addItem (200 + slot, "User " + String (slot) + (exists ? "" : "  (empty)"), exists, proc.currentPreset.load() == 100 + slot);
-        save.addItem (300 + slot, "User " + String (slot) + (exists ? "  (overwrite)" : ""));
-    }
-    menu.addSubMenu ("Factory presets", factory);
-    menu.addSubMenu ("Load user preset", load);
-    menu.addSubMenu ("Save user preset", save);
+    menu.addSubMenu ("Factory Presets", factory);
+    userPresets.add (menu, proc.currentPreset.load());
     menu.addSeparator();
 
     PopupMenu out;                                                       // reglage propre a Anode
@@ -897,7 +884,7 @@ PopupMenu AnodeAudioProcessorEditor::buildContextMenu (int learnIdx)
     const int steps[] = { -12, -9, -6, -3, 0, 3, 6, 9, 12 };
     for (int i = 0; i < 9; ++i)
         out.addItem (60 + i, (steps[i] > 0 ? "+" : "") + String (steps[i]) + " dB", true, std::abs (o - (float) steps[i]) < 0.05f);
-    addSubMenu (menu, "Output level", out, icoSettings);
+    addSubMenu (menu, "Output Level", out, icoSettings);
     menu.addSeparator();
 
     PopupMenu midi;
@@ -906,15 +893,15 @@ PopupMenu AnodeAudioProcessorEditor::buildContextMenu (int learnIdx)
         addItem (midi, 1000 + i, "Learn: " + String (P::learnDef (i).name) + "  (" + ccText (i) + ")",
                  P::learnDef (i).type == P::learnContinuous ? icoMidi : icoSwitch, true, lt == i);
     midi.addSeparator();
-    midi.addItem (1200, "Cancel MIDI learn", lt >= 0);
-    midi.addItem (1201, "Clear all MIDI assignments");
+    midi.addItem (1200, "Cancel MIDI Learn", lt >= 0);
+    midi.addItem (1201, "Clear All MIDI Assignments");
     menu.addSubMenu ("MIDI", midi);
     menu.addSeparator();
 
     const char* labels[numSizes] = { "60 %", "75 %", "100 %" };
     const int heights[numSizes] = { sizeHeight (0), sizeHeight (1), sizeHeight (2) };
-    menu.addSubMenu ("Plugin size", NineHandsWindow::sizeMenu (JucePlugin_Name, numSizes, labels, heights, getHeight()));
-    menu.addSubMenu ("Glow intensity", NineHandsWindow::glowMenu (roundToInt (glow * 100.0f)));
+    menu.addSubMenu ("Plugin Size", NineHandsWindow::sizeMenu (JucePlugin_Name, numSizes, labels, heights, getHeight()));
+    menu.addSubMenu ("Glow Intensity", NineHandsWindow::glowMenu (roundToInt (glow * 100.0f)));
     return menu;
 }
 
@@ -925,7 +912,7 @@ void AnodeAudioProcessorEditor::showContextMenu (int learnIdx)
     menu.showMenuAsync (PopupMenu::Options().withMousePosition(),
         [safe = Component::SafePointer<AnodeAudioProcessorEditor> (this)] (int r)
         {
-            if (safe == nullptr || r <= 0 || r == 9001) return;
+            if (safe == nullptr || r <= 0 || r == 9001 || safe->userPresets.handle (r)) return;
             auto& ed = *safe;
             auto& pr = ed.proc;
             int inst = pr.uiSizeIdx.load();
@@ -934,8 +921,7 @@ void AnodeAudioProcessorEditor::showContextMenu (int learnIdx)
             if (const int pc = NineHandsWindow::handleGlow (r, JucePlugin_Name))
             {
                 ed.glow = (float) pc / 100.0f;
-                ed.learnLine = "Glow  " + String (pc) + " %";
-                ed.learnLineUntil = ed.statusUntil = Time::getMillisecondCounterHiRes() + 1500.0;
+                ed.say ("Glow  " + String (pc) + " %");
                 ed.repaint();
                 return;
             }
@@ -944,12 +930,9 @@ void AnodeAudioProcessorEditor::showContextMenu (int learnIdx)
             else if (r == NineHandsWindow::idMomentary) pr.midiFsToggle.store (true);
             else if (r >= 60 && r < 69) pr.setParamValue ("output", (float) stepsDb[r - 60]);
             else if (r >= 100 && r < 200) pr.applyFactoryPreset (r - 100);
-            else if (r > 200 && r < 300)  pr.loadUserPreset (r - 200);
-            else if (r > 300 && r < 400)  pr.saveUserPreset (r - 300);
             else if (r >= 1000 && r < 1000 + P::numLearn) pr.learnTarget.store (r - 1000);
             else if (r >= 1100 && r < 1100 + P::numLearn) pr.ccMap[r - 1100].store (-1);
             else if (r == 1200) pr.learnTarget.store (-1);
             else if (r == 1201) { pr.learnTarget.store (-1); pr.clearMidiMap(); }
-            ed.showStatus();
         });
 }

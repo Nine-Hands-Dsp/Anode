@@ -124,6 +124,7 @@ private:
     juce::PopupMenu buildContextMenu (int learnIdx = -1);   // menu clic droit (aussi pour l'outil de controle des menus)
     void showPresetMenu();
     void stepPreset (int delta);
+    void say (const juce::String&);                         // message bref a la place du nom du preset
     int presetZoneAt (juce::Point<float> unitsPos) const;
 
     AnodeAudioProcessor& proc;
@@ -136,6 +137,8 @@ private:
     std::unique_ptr<juce::Drawable> logoNineHands, logoAnode;
     NineHandsMenu::MenuLnf menuLnf;
     NineHandsWindow::HostLock hostLock;                     // la fenetre du DAW ne descend jamais sous « 60 % »
+    NineHandsWindow::SizeKeeper sizeKeeper;
+    NineHandsPresets::Menus userPresets { proc.presets, *this, [this] (const juce::String& s) { say (s); } };
     float glow = 1.0f;                                       // Glow intensity : halo des lampes (25 / 50 / 75 / 100 %)
     double lastGlowCheckMs = 0.0;
 
